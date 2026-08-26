@@ -1,0 +1,6 @@
+{
+  "name": "Social Influence Simulation",
+  "description": "Scientific agent-based simulation of social influence, asymmetric reinforcement learning, hierarchical Beta evidence sampling, and belief homophily.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
