@@ -4,8 +4,8 @@
  * Belief: 0 (Red) -> 0.5 (Purple) -> 1.0 (Blue)
  * Represents the agent's actual current belief state.
  *
- * Motivation: 0 (Red) -> 0.5 (Gray) -> 1.0 (Blue)
- * Represents the agent's directional cognitive motivation parameter τ.
+ * Motivation: 0.0 (Neutral Slate / Unbiased) -> 0.5 (Amber / Moderate) -> 1.0 (Rose-Red / Biased to 0)
+ * Represents the agent's cognitive motivation / directional bias parameter τ.
  */
 
 export function clamp(val: number, min: number, max: number): number {
@@ -48,17 +48,17 @@ export function getMotivationRgb(tau: number): [number, number, number] {
   const safeTau = clamp(tau, 0, 1);
   if (safeTau <= 0.5) {
     const t = safeTau / 0.5;
-    // Red [239, 68, 68] to Neutral Gray [156, 163, 175]
-    const r = Math.round(239 * (1 - t) + 156 * t);
-    const g = Math.round(68 * (1 - t) + 163 * t);
-    const blue = Math.round(68 * (1 - t) + 175 * t);
+    // Neutral Slate [71, 85, 105] to Amber [217, 119, 6]
+    const r = Math.round(71 * (1 - t) + 217 * t);
+    const g = Math.round(85 * (1 - t) + 119 * t);
+    const blue = Math.round(105 * (1 - t) + 6 * t);
     return [r, g, blue];
   } else {
     const t = (safeTau - 0.5) / 0.5;
-    // Neutral Gray [156, 163, 175] to Blue [59, 130, 246]
-    const r = Math.round(156 * (1 - t) + 59 * t);
-    const g = Math.round(163 * (1 - t) + 130 * t);
-    const blue = Math.round(175 * (1 - t) + 246 * t);
+    // Amber [217, 119, 6] to Rose-Red [225, 29, 72]
+    const r = Math.round(217 * (1 - t) + 225 * t);
+    const g = Math.round(119 * (1 - t) + 29 * t);
+    const blue = Math.round(6 * (1 - t) + 72 * t);
     return [r, g, blue];
   }
 }

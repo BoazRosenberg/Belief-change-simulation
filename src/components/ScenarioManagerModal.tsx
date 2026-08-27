@@ -78,7 +78,7 @@ export const ScenarioManagerModal: React.FC<ScenarioManagerModalProps> = ({
     }
     try {
       const parsed = JSON.parse(jsonInput.trim());
-      if (parsed.params && typeof parsed.params.socialStrength === 'number') {
+      if (parsed.params && (typeof parsed.params.E_mean === 'number' || typeof parsed.params.socialStrength === 'number')) {
         const scenario: UserScenario = {
           id: `imported-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
           name: parsed.name || 'Imported Scenario',
@@ -93,8 +93,7 @@ export const ScenarioManagerModal: React.FC<ScenarioManagerModalProps> = ({
           setActiveTab('saved');
           setImportSuccess(null);
         }, 1200);
-      } else if (typeof parsed.socialStrength === 'number') {
-        // Raw parameters object
+      } else if (typeof parsed.E_mean === 'number') {
         const scenario: UserScenario = {
           id: `imported-${Date.now()}-${Math.random().toString(36).substr(2, 5)}`,
           name: 'Imported Parameters',
@@ -128,7 +127,7 @@ export const ScenarioManagerModal: React.FC<ScenarioManagerModalProps> = ({
       try {
         const content = event.target?.result as string;
         const parsed = JSON.parse(content);
-        if (parsed.params && typeof parsed.params.socialStrength === 'number') {
+        if (parsed.params && (typeof parsed.params.E_mean === 'number' || typeof parsed.params.socialStrength === 'number')) {
           const scenario: UserScenario = {
             id: `imported-${Date.now()}`,
             name: parsed.name || file.name.replace('.json', ''),
@@ -138,90 +137,71 @@ export const ScenarioManagerModal: React.FC<ScenarioManagerModalProps> = ({
           };
           onImportScenario(scenario);
           setImportSuccess(`Imported "${scenario.name}"!`);
-          setTimeout(() => {
-            setActiveTab('saved');
-            setImportSuccess(null);
-          }, 1200);
-        } else if (typeof parsed.socialStrength === 'number') {
-          const scenario: UserScenario = {
-            id: `imported-${Date.now()}`,
-            name: file.name.replace('.json', ''),
-            description: 'Imported from file',
-            createdAt: Date.now(),
-            params: parsed,
-          };
-          onImportScenario(scenario);
-          setImportSuccess(`Imported "${scenario.name}"!`);
-          setTimeout(() => {
-            setActiveTab('saved');
-            setImportSuccess(null);
-          }, 1200);
         } else {
-          setImportError('File does not match expected scenario format.');
+          setImportError('File does not contain valid scenario format.');
         }
       } catch (err: any) {
-        setImportError(`Could not parse JSON file: ${err.message}`);
+        setImportError(`File error: ${err.message}`);
       }
     };
     reader.readAsText(file);
-    if (fileInputRef.current) fileInputRef.current.value = '';
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-      <div className="bg-[#121216] border border-zinc-700/80 rounded-2xl max-w-2xl w-full max-h-[85vh] overflow-hidden shadow-2xl flex flex-col text-zinc-200">
+    <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5">
+      <div className="bg-white border border-slate-200 rounded-2xl max-w-2xl w-full max-h-[85vh] overflow-hidden shadow-2xl flex flex-col text-slate-800">
         
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-zinc-800 px-6 py-4 bg-[#141418]">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400">
-              <FolderOpen className="w-4 h-4" />
+        <div className="flex items-center justify-between border-b border-slate-200 px-6 py-4 bg-slate-50">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-indigo-50 border border-indigo-200 flex items-center justify-center text-indigo-600 shadow-sm">
+              <FolderOpen className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-zinc-100">Scenario Configurations</h2>
-              <p className="text-xs text-zinc-400">Save, load, and share custom parameter setups</p>
+              <h2 className="text-base font-bold text-slate-900">Scenario Management</h2>
+              <p className="text-xs text-slate-500">Save, load, and share simulation conditions</p>
             </div>
           </div>
           <button
             onClick={onClose}
-            className="p-1 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors"
+            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Navigation Tabs */}
-        <div className="flex border-b border-zinc-800 px-6 bg-[#101013] gap-2 pt-2">
+        {/* Tabs */}
+        <div className="flex border-b border-slate-200 px-6 bg-slate-50/50 gap-2 pt-2">
           <button
             onClick={() => setActiveTab('saved')}
             className={`pb-2.5 px-3 text-xs font-semibold border-b-2 transition-colors flex items-center gap-1.5 ${
               activeTab === 'saved'
-                ? 'border-indigo-500 text-indigo-300'
-                : 'border-transparent text-zinc-400 hover:text-zinc-200'
+                ? 'border-indigo-600 text-indigo-700'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
             <FolderOpen className="w-3.5 h-3.5" />
-            <span>Saved Scenarios ({scenarios.length})</span>
+            <span>Saved ({scenarios.length})</span>
           </button>
 
           <button
             onClick={() => setActiveTab('save_new')}
             className={`pb-2.5 px-3 text-xs font-semibold border-b-2 transition-colors flex items-center gap-1.5 ${
               activeTab === 'save_new'
-                ? 'border-indigo-500 text-indigo-300'
-                : 'border-transparent text-zinc-400 hover:text-zinc-200'
+                ? 'border-indigo-600 text-indigo-700'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
             <Save className="w-3.5 h-3.5" />
-            <span>Save Current Configuration</span>
+            <span>Save Current</span>
           </button>
 
           <button
             onClick={() => setActiveTab('import_export')}
             className={`pb-2.5 px-3 text-xs font-semibold border-b-2 transition-colors flex items-center gap-1.5 ${
               activeTab === 'import_export'
-                ? 'border-indigo-500 text-indigo-300'
-                : 'border-transparent text-zinc-400 hover:text-zinc-200'
+                ? 'border-indigo-600 text-indigo-700'
+                : 'border-transparent text-slate-500 hover:text-slate-800'
             }`}
           >
             <Share2 className="w-3.5 h-3.5" />
@@ -232,16 +212,16 @@ export const ScenarioManagerModal: React.FC<ScenarioManagerModalProps> = ({
         {/* Content Body */}
         <div className="flex-1 overflow-y-auto p-6 custom-scrollbar text-xs">
           
-          {/* TAB 1: SAVED SCENARIOS LIST */}
+          {/* TAB 1: SAVED SCENARIOS */}
           {activeTab === 'saved' && (
             <div className="space-y-3">
               {scenarios.length === 0 ? (
-                <div className="text-center py-8 text-zinc-500 space-y-2">
-                  <FileJson className="w-8 h-8 mx-auto opacity-50 text-zinc-400" />
+                <div className="text-center py-8 text-slate-400 space-y-2">
+                  <FileJson className="w-8 h-8 mx-auto opacity-50 text-slate-400" />
                   <p>No saved scenarios found.</p>
                   <button
                     onClick={() => setActiveTab('save_new')}
-                    className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg text-xs font-medium"
+                    className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold"
                   >
                     Save Current Configuration
                   </button>
@@ -255,75 +235,55 @@ export const ScenarioManagerModal: React.FC<ScenarioManagerModalProps> = ({
                         key={sc.id}
                         className={`p-3.5 rounded-xl border transition-all ${
                           isActive
-                            ? 'bg-indigo-950/25 border-indigo-500/50 shadow-md'
-                            : 'bg-[#15151a] border-zinc-800/90 hover:border-zinc-700'
+                            ? 'bg-indigo-50/70 border-indigo-300 shadow-sm'
+                            : 'bg-slate-50 border-slate-200 hover:border-slate-300'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="space-y-1 flex-1">
                             <div className="flex items-center gap-2">
-                              <span className="font-bold text-sm text-zinc-100">{sc.name}</span>
+                              <span className="font-bold text-sm text-slate-900">{sc.name}</span>
                               {isActive && (
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-mono bg-indigo-100 text-indigo-800 border border-indigo-200">
                                   Active
                                 </span>
                               )}
                             </div>
                             {sc.description && (
-                              <p className="text-zinc-400 text-xs leading-relaxed">{sc.description}</p>
+                              <p className="text-slate-600 text-xs leading-relaxed">{sc.description}</p>
                             )}
-                            {/* Summary Badges of Key Parameters */}
-                            <div className="flex flex-wrap gap-1.5 pt-1 text-[10px] font-mono text-zinc-400">
-                              <span className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800">
-                                Mixing: {sc.params.mixingStrength.toFixed(2)}
-                              </span>
-                              <span className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800">
-                                Homophily: {sc.params.beliefAttraction?.toFixed(2) ?? '0.00'}
-                              </span>
-                              <span className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800">
-                                Social: {sc.params.socialStrength.toFixed(2)}
-                              </span>
-                              <span className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800">
-                                Pref Mean: {sc.params.motivationMean?.toFixed(2) ?? '0.50'}
-                              </span>
-                              <span className="px-1.5 py-0.5 rounded bg-zinc-900 border border-zinc-800">
-                                Truth: {sc.params.trueValue.toFixed(2)}
-                              </span>
-                            </div>
                           </div>
 
-                          {/* Action Buttons */}
                           <div className="flex items-center gap-1.5 shrink-0">
                             <button
                               onClick={() => {
                                 onLoadScenario(sc);
                                 onClose();
                               }}
-                              className="px-3 py-1.5 bg-zinc-100 hover:bg-white text-zinc-950 rounded-lg font-semibold text-xs transition-colors shadow"
-                              title="Load this scenario"
+                              className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-semibold text-xs transition-colors shadow-sm"
                             >
                               Load
                             </button>
 
                             <button
                               onClick={() => exportScenarioToJson(sc)}
-                              className="p-1.5 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white rounded-lg border border-zinc-800 transition-colors"
-                              title="Export / Download JSON"
+                              className="p-1.5 bg-white hover:bg-slate-100 text-slate-600 rounded-lg border border-slate-200 transition-colors"
+                              title="Download JSON"
                             >
                               <Download className="w-3.5 h-3.5" />
                             </button>
 
                             <button
                               onClick={() => handleCopyJson(sc)}
-                              className="p-1.5 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white rounded-lg border border-zinc-800 transition-colors"
-                              title="Copy JSON to Clipboard"
+                              className="p-1.5 bg-white hover:bg-slate-100 text-slate-600 rounded-lg border border-slate-200 transition-colors"
+                              title="Copy JSON"
                             >
-                              {copiedId === sc.id ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                              {copiedId === sc.id ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
                             </button>
 
                             <button
                               onClick={() => onDeleteScenario(sc.id)}
-                              className="p-1.5 bg-zinc-900 hover:bg-rose-950/60 text-zinc-400 hover:text-rose-300 rounded-lg border border-zinc-800 transition-colors"
+                              className="p-1.5 bg-white hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-lg border border-slate-200 transition-colors"
                               title="Delete scenario"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -338,55 +298,36 @@ export const ScenarioManagerModal: React.FC<ScenarioManagerModalProps> = ({
             </div>
           )}
 
-          {/* TAB 2: SAVE CURRENT CONFIGURATION */}
+          {/* TAB 2: SAVE CURRENT CONFIG */}
           {activeTab === 'save_new' && (
             <form onSubmit={handleSave} className="space-y-4">
-              <div className="bg-[#15151a] p-4 rounded-xl border border-zinc-800 space-y-3">
-                <h3 className="font-semibold text-sm text-zinc-100 flex items-center gap-1.5">
-                  <Save className="w-4 h-4 text-indigo-400" />
-                  <span>Save Active Simulation Parameters</span>
+              <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+                <h3 className="font-bold text-sm text-slate-900 flex items-center gap-1.5">
+                  <Save className="w-4 h-4 text-indigo-600" />
+                  <span>Save Active Parameters</span>
                 </h3>
-                <p className="text-xs text-zinc-400">
-                  Save all current sliders, continuous preference distributions, and movement settings under a custom name.
-                </p>
 
                 <div className="space-y-1">
-                  <label className="block text-xs font-medium text-zinc-300">Scenario Name *</label>
+                  <label className="block text-xs font-semibold text-slate-700">Scenario Name *</label>
                   <input
                     type="text"
                     required
-                    placeholder="e.g. My Custom Homophily & High Noise Test"
+                    placeholder="e.g. Asymmetric Bias with Slow Update"
                     value={newScenarioName}
                     onChange={e => setNewScenarioName(e.target.value)}
-                    className="w-full bg-[#0c0c0f] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-indigo-500"
+                    className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-indigo-600 shadow-sm"
                   />
                 </div>
 
                 <div className="space-y-1">
-                  <label className="block text-xs font-medium text-zinc-300">Description (Optional)</label>
+                  <label className="block text-xs font-semibold text-slate-700">Description (Optional)</label>
                   <textarea
                     rows={3}
-                    placeholder="Describe the hypothesis or parameter conditions..."
+                    placeholder="Describe the test conditions..."
                     value={newScenarioDesc}
                     onChange={e => setNewScenarioDesc(e.target.value)}
-                    className="w-full bg-[#0c0c0f] border border-zinc-700 rounded-lg px-3 py-2 text-xs text-zinc-100 focus:outline-none focus:border-indigo-500 custom-scrollbar resize-none"
+                    className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs text-slate-900 focus:outline-none focus:border-indigo-600 custom-scrollbar resize-none shadow-sm"
                   />
-                </div>
-              </div>
-
-              {/* Current Parameters Snapshot Summary */}
-              <div className="bg-[#15151a] p-3 rounded-xl border border-zinc-800 space-y-1.5 text-xs">
-                <div className="font-semibold text-zinc-300">Parameters Snapshot:</div>
-                <div className="grid grid-cols-3 gap-2 font-mono text-[11px] text-zinc-400">
-                  <div>Mixing: <strong className="text-zinc-200">{currentParams.mixingStrength.toFixed(2)}</strong></div>
-                  <div>Homophily: <strong className="text-zinc-200">{currentParams.beliefAttraction.toFixed(2)}</strong></div>
-                  <div>Attraction: <strong className="text-zinc-200">{currentParams.socialAttraction.toFixed(2)}</strong></div>
-                  <div>Pref Mean: <strong className="text-zinc-200">{currentParams.motivationMean.toFixed(2)}</strong></div>
-                  <div>Pref Var: <strong className="text-zinc-200">{currentParams.motivationVariance.toFixed(2)}</strong></div>
-                  <div>Motiv Str: <strong className="text-zinc-200">{currentParams.motivationStrength.toFixed(2)}</strong></div>
-                  <div>True Value: <strong className="text-emerald-400">{currentParams.trueValue.toFixed(2)}</strong></div>
-                  <div>Evidence: <strong className="text-zinc-200">{currentParams.evidenceStrength.toFixed(2)}</strong></div>
-                  <div>Agents: <strong className="text-zinc-200">{currentParams.agentCount}</strong></div>
                 </div>
               </div>
 
@@ -394,14 +335,14 @@ export const ScenarioManagerModal: React.FC<ScenarioManagerModalProps> = ({
                 <button
                   type="button"
                   onClick={() => setActiveTab('saved')}
-                  className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-lg font-medium transition-colors"
+                  className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-semibold transition-colors"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={!newScenarioName.trim()}
-                  className="px-5 py-2 bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-lg font-semibold shadow-md transition-colors"
+                  className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-lg font-semibold shadow-sm transition-colors"
                 >
                   Save Scenario
                 </button>
@@ -412,16 +353,11 @@ export const ScenarioManagerModal: React.FC<ScenarioManagerModalProps> = ({
           {/* TAB 3: IMPORT / EXPORT */}
           {activeTab === 'import_export' && (
             <div className="space-y-4">
-              
-              {/* File Upload Section */}
-              <div className="bg-[#15151a] p-4 rounded-xl border border-zinc-800 space-y-3">
-                <h3 className="font-semibold text-sm text-zinc-100 flex items-center gap-1.5">
-                  <Upload className="w-4 h-4 text-emerald-400" />
+              <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+                <h3 className="font-bold text-sm text-slate-900 flex items-center gap-1.5">
+                  <Upload className="w-4 h-4 text-emerald-600" />
                   <span>Import Scenario File (.json)</span>
                 </h3>
-                <p className="text-xs text-zinc-400">
-                  Select or drop a scenario JSON file exported from another user or session.
-                </p>
                 <div className="flex items-center gap-2">
                   <input
                     ref={fileInputRef}
@@ -433,7 +369,7 @@ export const ScenarioManagerModal: React.FC<ScenarioManagerModalProps> = ({
                   />
                   <label
                     htmlFor="scenario-file-input"
-                    className="px-4 py-2 bg-zinc-800 hover:bg-zinc-700 text-zinc-100 rounded-lg font-semibold cursor-pointer transition-colors border border-zinc-700 flex items-center gap-1.5"
+                    className="px-4 py-2 bg-white hover:bg-slate-100 text-slate-800 rounded-lg font-semibold cursor-pointer transition-colors border border-slate-200 flex items-center gap-1.5 shadow-sm"
                   >
                     <Upload className="w-3.5 h-3.5" />
                     <span>Choose JSON File</span>
@@ -441,18 +377,17 @@ export const ScenarioManagerModal: React.FC<ScenarioManagerModalProps> = ({
                   
                   <button
                     onClick={() => exportAllScenariosToJson(scenarios)}
-                    className="px-4 py-2 bg-zinc-900 hover:bg-zinc-800 text-zinc-300 hover:text-white rounded-lg font-medium transition-colors border border-zinc-800 flex items-center gap-1.5"
+                    className="px-4 py-2 bg-white hover:bg-slate-100 text-slate-700 rounded-lg font-semibold transition-colors border border-slate-200 flex items-center gap-1.5 shadow-sm"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    <span>Export All Scenarios Bundle</span>
+                    <span>Export All Bundle</span>
                   </button>
                 </div>
               </div>
 
-              {/* Paste JSON Section */}
-              <div className="bg-[#15151a] p-4 rounded-xl border border-zinc-800 space-y-3">
-                <h3 className="font-semibold text-sm text-zinc-100 flex items-center gap-1.5">
-                  <FileJson className="w-4 h-4 text-sky-400" />
+              <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+                <h3 className="font-bold text-sm text-slate-900 flex items-center gap-1.5">
+                  <FileJson className="w-4 h-4 text-indigo-600" />
                   <span>Paste Scenario JSON Text</span>
                 </h3>
                 <textarea
@@ -460,16 +395,16 @@ export const ScenarioManagerModal: React.FC<ScenarioManagerModalProps> = ({
                   placeholder='Paste {"name": "...", "params": {...}} JSON here...'
                   value={jsonInput}
                   onChange={e => setJsonInput(e.target.value)}
-                  className="w-full bg-[#0c0c0f] border border-zinc-700 rounded-lg px-3 py-2 font-mono text-xs text-zinc-200 focus:outline-none focus:border-sky-500 custom-scrollbar resize-none"
+                  className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 font-mono text-xs text-slate-900 focus:outline-none focus:border-indigo-600 custom-scrollbar resize-none shadow-sm"
                 />
                 
                 {importError && (
-                  <div className="p-2 rounded bg-rose-950/40 border border-rose-500/40 text-rose-300 text-xs">
+                  <div className="p-2 rounded bg-rose-50 border border-rose-200 text-rose-700 text-xs">
                     {importError}
                   </div>
                 )}
                 {importSuccess && (
-                  <div className="p-2 rounded bg-emerald-950/40 border border-emerald-500/40 text-emerald-300 text-xs">
+                  <div className="p-2 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs">
                     {importSuccess}
                   </div>
                 )}
@@ -477,13 +412,12 @@ export const ScenarioManagerModal: React.FC<ScenarioManagerModalProps> = ({
                 <div className="flex justify-end">
                   <button
                     onClick={handleImportText}
-                    className="px-4 py-2 bg-sky-600 hover:bg-sky-500 text-white rounded-lg font-semibold shadow-md transition-colors"
+                    className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-semibold shadow-sm transition-colors"
                   >
-                    Import from Text
+                    Import Text
                   </button>
                 </div>
               </div>
-
             </div>
           )}
 

@@ -5,7 +5,8 @@ import {
   SimulationStats, 
   TimeSeriesPoint, 
   ViewOptions, 
-  UserScenario 
+  UserScenario,
+  AppTab
 } from './types';
 import { 
   createAgents, 
@@ -28,6 +29,8 @@ import { AgentInspector } from './components/AgentInspector';
 import { ExplainerModal } from './components/ExplainerModal';
 import { EquationsModal } from './components/EquationsModal';
 import { ScenarioManagerModal } from './components/ScenarioManagerModal';
+import { IndividualAgentView } from './components/IndividualAgentView';
+import { NetworkSocietyView } from './components/NetworkSocietyView';
 
 const DEFAULT_PARAMS: SimulationParameters = {
   G_random: 0.35,
@@ -37,9 +40,12 @@ const DEFAULT_PARAMS: SimulationParameters = {
   S_motivation: 0.0,
   M_mean: 0.50,
   M_dispersion: 0.25,
+  M_unbiased_autonomy: 0.0,
   E_mean: 0.70,
   E_mean_variance: 0.15,
   E_ambiguity: 0.20,
+  B_social_weight: 0.45,
+  B_update_speed: 0.50,
   B_social: 0.45,
   B_estimate: 0.50,
   agentCount: 160,
@@ -57,6 +63,7 @@ const DEFAULT_VIEW_OPTIONS: ViewOptions = {
 };
 
 export default function App() {
+  const [activeTab, setActiveTab] = useState<AppTab>('spatial');
   const [params, setParams] = useState<SimulationParameters>(DEFAULT_PARAMS);
   const [viewOptions, setViewOptions] = useState<ViewOptions>(DEFAULT_VIEW_OPTIONS);
   const [isPaused, setIsPaused] = useState<boolean>(false);
@@ -72,7 +79,7 @@ export default function App() {
     return saved.length > 0 ? saved[0].id : null;
   });
 
-  // Simulation References and State
+  // Simulation References and State for Spatial Tab
   const agentsRef = useRef<Agent[]>([]);
   const [, setRenderTrigger] = useState<number>(0);
   const gridRef = useRef<SpatialGrid>(new SpatialGrid(1200, 800, 70));
@@ -149,7 +156,7 @@ export default function App() {
     }
   }, [params.agentCount]);
 
-  // Main Simulation Animation Loop (RAF)
+  // Main Spatial Simulation Animation Loop (RAF)
   useEffect(() => {
     let isRunning = true;
 
@@ -159,7 +166,7 @@ export default function App() {
       const elapsed = Math.min((currentTime - lastTimeRef.current) / 1000, 0.1);
       lastTimeRef.current = currentTime;
 
-      if (!isPaused && agentsRef.current.length > 0) {
+      if (activeTab === 'spatial' && !isPaused && agentsRef.current.length > 0) {
         const container = document.getElementById('arena-canvas-container');
         const w = container ? container.clientWidth : 900;
         const h = container ? container.clientHeight : 650;
@@ -213,7 +220,7 @@ export default function App() {
         cancelAnimationFrame(animFrameIdRef.current);
       }
     };
-  }, [isPaused, params]);
+  }, [isPaused, params, activeTab]);
 
   // Manual Step Forward 1 Tick
   const handleStep = useCallback(() => {
@@ -243,13 +250,13 @@ export default function App() {
     initPopulation(scenario.params);
   };
 
-  const handleSaveScenario = (name: string, description: string) => {
+  const handleSaveScenario = (name: string, description: string, scenarioParams?: SimulationParameters) => {
     const newScenario: UserScenario = {
       id: 'user-scenario-' + Date.now(),
       name,
       description,
       createdAt: Date.now(),
-      params: { ...params },
+      params: scenarioParams ? { ...scenarioParams } : { ...params },
     };
     const updated = [newScenario, ...scenarios];
     setScenarios(updated);
@@ -266,27 +273,21 @@ export default function App() {
     }
   };
 
-  const handleImportScenarios = (imported: UserScenario[]) => {
-    const existingIds = new Set(scenarios.map(s => s.id));
-    const newOnes = imported.map(s => {
-      if (existingIds.has(s.id)) {
-        return { ...s, id: s.id + '-imported-' + Date.now() };
-      }
-      return s;
-    });
-    const updated = [...newOnes, ...scenarios];
+  const handleImportScenario = (scenario: UserScenario) => {
+    const updated = [scenario, ...scenarios];
     setScenarios(updated);
+    setActiveScenarioId(scenario.id);
     saveScenariosToStorage(updated);
-    if (newOnes.length > 0) {
-      handleSelectScenario(newOnes[0]);
-    }
+    setParams(scenario.params);
+    initPopulation(scenario.params);
   };
 
   // Add agent at location
   const handleAddAgent = (x: number, y: number, tauVal?: number, isStubborn = false) => {
-    const { alpha: alphaM, beta: betaM } = betaParamsFromMeanDispersion(params.M_mean, params.M_dispersion);
+    const normMean = Math.max(0.02, Math.min(0.98, params.M_mean / 0.5));
+    const { alpha: alphaM, beta: betaM } = betaParamsFromMeanDispersion(normMean, params.M_dispersion);
     const { alpha: alphaE, beta: betaE } = betaParamsFromMeanDispersion(params.E_mean, params.E_mean_variance);
-    const tau = tauVal !== undefined ? tauVal : sampleBeta(alphaM, betaM);
+    const tau = tauVal !== undefined ? tauVal : sampleBeta(alphaM, betaM) * 0.5;
     const subjectMean = sampleBeta(alphaE, betaE);
     const initialEstimate = subjectMean;
     const initialBelief = initialEstimate;
@@ -349,9 +350,11 @@ export default function App() {
     : null;
 
   return (
-    <div className="flex flex-col h-screen w-screen bg-[#0a0a0d] text-zinc-100 overflow-hidden font-sans">
-      {/* Top Navigation & Scenario Bar */}
+    <div className="flex flex-col h-screen w-screen bg-slate-100 text-slate-800 overflow-hidden font-sans">
+      {/* Top Navigation & Perspective Bar */}
       <HeaderBar
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
         isPaused={isPaused}
         onTogglePause={() => setIsPaused(p => !p)}
         onStep={handleStep}
@@ -364,64 +367,83 @@ export default function App() {
         onOpenHelp={() => setIsHelpOpen(true)}
       />
 
-      {/* Main 3-Column Responsive Workbench */}
-      <main className="flex-1 min-h-0 p-3 grid grid-cols-1 lg:grid-cols-12 gap-3 overflow-hidden">
+      {/* Main Body View Switching */}
+      <div className="flex-1 min-h-0 overflow-hidden">
         
-        {/* LEFT COLUMN: Controls & Sliders Panel (3 cols) */}
-        <section className="lg:col-span-3 h-full min-h-0 overflow-hidden">
-          <ControlsPanel
-            params={params}
-            onChangeParams={updater => {
-              setActiveScenarioId(null);
-              setParams(updater);
-            }}
-            viewOptions={viewOptions}
-            onChangeViewOptions={setViewOptions}
-            onResetAgents={() => initPopulation(params)}
-            onResetToDefaults={() => {
-              setParams(DEFAULT_PARAMS);
-              initPopulation(DEFAULT_PARAMS);
-            }}
-          />
-        </section>
+        {/* VIEW 1: INDIVIDUAL AGENT LAB */}
+        {activeTab === 'individual' && (
+          <IndividualAgentView onOpenEquations={() => setIsEquationsOpen(true)} />
+        )}
 
-        {/* MIDDLE COLUMN: 2D Simulation Arena (6 cols) */}
-        <section className="lg:col-span-6 h-full min-h-0 flex flex-col relative">
-          <ArenaCanvas
-            agents={agentsRef.current}
-            params={params}
-            viewOptions={viewOptions}
-            selectedAgentId={selectedAgentId}
-            onSelectAgent={setSelectedAgentId}
-            onAddAgent={handleAddAgent}
-            onManualPerturb={handleManualPerturb}
-            influenceLinks={influenceLinksRef.current}
-            isPaused={isPaused}
-            onTogglePause={() => setIsPaused(p => !p)}
-            onOpenEquations={() => setIsEquationsOpen(true)}
-          />
+        {/* VIEW 2: SIMPLE SOCIETY NETWORK */}
+        {activeTab === 'network' && (
+          <NetworkSocietyView onOpenEquations={() => setIsEquationsOpen(true)} />
+        )}
 
-          {/* Agent Inspector Popup */}
-          {selectedAgent && (
-            <AgentInspector
-              agent={selectedAgent}
-              params={params}
-              onClose={() => setSelectedAgentId(null)}
-              onUpdateAgent={handleUpdateAgent}
-            />
-          )}
-        </section>
+        {/* VIEW 3: SPATIAL ARENA (3-Column Layout) */}
+        {activeTab === 'spatial' && (
+          <main className="h-full p-3 grid grid-cols-1 lg:grid-cols-12 gap-3 overflow-hidden">
+            
+            {/* LEFT COLUMN: Controls & Sliders Panel (3 cols) */}
+            <section className="lg:col-span-3 h-full min-h-0 overflow-hidden">
+              <ControlsPanel
+                params={params}
+                onChangeParams={updater => {
+                  setActiveScenarioId(null);
+                  setParams(updater);
+                }}
+                onResetParams={() => {
+                  const initialScenario = scenarios.find(s => s.id === activeScenarioId);
+                  if (initialScenario) {
+                    setParams(initialScenario.params);
+                  } else {
+                    setParams(DEFAULT_PARAMS);
+                  }
+                }}
+                onReseedPopulation={() => initPopulation(params)}
+                onOpenEquations={() => setIsEquationsOpen(true)}
+              />
+            </section>
 
-        {/* RIGHT COLUMN: Real-Time Analytics & Belief Distribution (3 cols) */}
-        <section className="lg:col-span-3 h-full min-h-0 overflow-hidden">
-          <AnalyticsPanel
-            agents={agentsRef.current}
-            stats={stats}
-            params={params}
-            timeSeries={timeSeries}
-          />
-        </section>
-      </main>
+            {/* MIDDLE COLUMN: 2D Simulation Arena (6 cols) */}
+            <section className="lg:col-span-6 h-full min-h-0 flex flex-col relative">
+              <ArenaCanvas
+                agents={agentsRef.current}
+                params={params}
+                viewOptions={viewOptions}
+                selectedAgentId={selectedAgentId}
+                onSelectAgent={setSelectedAgentId}
+                onAddAgent={handleAddAgent}
+                onManualPerturb={handleManualPerturb}
+                influenceLinks={influenceLinksRef.current}
+                isPaused={isPaused}
+                onTogglePause={() => setIsPaused(p => !p)}
+                onOpenEquations={() => setIsEquationsOpen(true)}
+              />
+
+              {/* Agent Inspector Popup */}
+              {selectedAgent && (
+                <AgentInspector
+                  agent={selectedAgent}
+                  params={params}
+                  onClose={() => setSelectedAgentId(null)}
+                  onUpdateAgent={handleUpdateAgent}
+                />
+              )}
+            </section>
+
+            {/* RIGHT COLUMN: Real-Time Analytics & Belief Distribution (3 cols) */}
+            <section className="lg:col-span-3 h-full min-h-0 overflow-hidden">
+              <AnalyticsPanel
+                agents={agentsRef.current}
+                stats={stats}
+                params={params}
+                timeSeries={timeSeries}
+              />
+            </section>
+          </main>
+        )}
+      </div>
 
       {/* Equations and Parameter Mapping Modal */}
       <EquationsModal
@@ -440,7 +462,7 @@ export default function App() {
         onSelectScenario={handleSelectScenario}
         onSaveScenario={handleSaveScenario}
         onDeleteScenario={handleDeleteScenario}
-        onImportScenarios={handleImportScenarios}
+        onImportScenario={handleImportScenario}
       />
 
       {/* Explainer Modal */}
